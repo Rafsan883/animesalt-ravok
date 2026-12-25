@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 
-import { getMedia, resolveFranchiseInfo } from './core/anilist.js';
+import { getMedia, enrichMediaWithJikan, resolveFranchiseInfo } from './core/anilist.js';
 import {
   findBestAnimeSaltMatch,
   fetchSeriesDetails,
@@ -73,13 +73,22 @@ async function resolveRavokEmbed(anilistId, ep) {
   }
 
   const promise = (async () => {
-    const media = await getMedia(anilistId);
+    let media = await getMedia(anilistId);
     if (!media) return null;
 
-    const franchise = await resolveFranchiseInfo(media);
+    let franchise = await resolveFranchiseInfo(media);
     if (franchise.isMovie && ep > 1) return null;
 
-    const match = await findBestAnimeSaltMatch(franchise);
+    let match = await findBestAnimeSaltMatch(franchise);
+    if (!match) {
+      const enriched = await enrichMediaWithJikan(media);
+      if (enriched) {
+        media = enriched;
+        franchise = await resolveFranchiseInfo(media);
+        if (franchise.isMovie && ep > 1) return null;
+        match = await findBestAnimeSaltMatch(franchise);
+      }
+    }
     if (!match) return null;
 
     let targetPageUrl = match.href;
@@ -168,7 +177,7 @@ app.get('/api/watch/:anilistId/:lang/:ep', async (c) => {
       }
     );
   } catch (err) {
-    console.error('[animesalt-ravok] watch error:', err?.message || err);
+    console.error(`[animesalt-ravok] stage=watch id=${anilistId} ep=${ep} error=${err?.message || err}`);
     return json(c, { error: 'Upstream error' }, 502);
   }
 });

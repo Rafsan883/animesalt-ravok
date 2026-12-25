@@ -93,8 +93,15 @@ export async function searchAnimeSalt(query) {
   if (cached && isFresh(cached)) return cached.data;
 
   const url = `${BASE_ORIGIN}/?s=${encodeURIComponent(query)}`;
-  const res = await fetch(url, { headers: SCRAPE_HEADERS, redirect: 'follow' });
+  let res;
+  try {
+    res = await fetch(url, { headers: SCRAPE_HEADERS, redirect: 'follow' });
+  } catch (err) {
+    console.error(`[animesalt-ravok] upstream=animesalt host=animesalt.cx stage=search query="${query}" error=${err?.message || err}`);
+    throw err;
+  }
   if (!res.ok) {
+    console.error(`[animesalt-ravok] upstream=animesalt host=animesalt.cx stage=search query="${query}" status=${res.status}`);
     throw new Error(`animesalt search HTTP ${res.status}`);
   }
   const html = await res.text();
@@ -149,9 +156,18 @@ export async function fetchSeriesDetails(seriesUrl, status) {
   const cached = await getAsync(cacheKey);
   if (cached && isFresh(cached)) return cached.data;
 
-  const res = await fetch(seriesUrl, { headers: SCRAPE_HEADERS, redirect: 'follow' });
+  let res;
+  try {
+    res = await fetch(seriesUrl, { headers: SCRAPE_HEADERS, redirect: 'follow' });
+  } catch (err) {
+    console.error(`[animesalt-ravok] upstream=animesalt host=animesalt.cx stage=series url=${seriesUrl} error=${err?.message || err}`);
+    throw err;
+  }
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`animesalt series HTTP ${res.status}`);
+  if (!res.ok) {
+    console.error(`[animesalt-ravok] upstream=animesalt host=animesalt.cx stage=series url=${seriesUrl} status=${res.status}`);
+    throw new Error(`animesalt series HTTP ${res.status}`);
+  }
 
   const html = await res.text();
   const seasons = new Set();
@@ -226,9 +242,18 @@ export function extractRavokEmbedFromHtml(html) {
 }
 
 export async function fetchRavokFromPage(pageUrl) {
-  const res = await fetch(pageUrl, { headers: SCRAPE_HEADERS, redirect: 'follow' });
+  let res;
+  try {
+    res = await fetch(pageUrl, { headers: SCRAPE_HEADERS, redirect: 'follow' });
+  } catch (err) {
+    console.error(`[animesalt-ravok] upstream=animesalt host=animesalt.cx stage=page url=${pageUrl} error=${err?.message || err}`);
+    throw err;
+  }
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`animesalt page HTTP ${res.status}`);
+  if (!res.ok) {
+    console.error(`[animesalt-ravok] upstream=animesalt host=animesalt.cx stage=page url=${pageUrl} status=${res.status}`);
+    throw new Error(`animesalt page HTTP ${res.status}`);
+  }
   const html = await res.text();
   return extractRavokEmbedFromHtml(html);
 }
